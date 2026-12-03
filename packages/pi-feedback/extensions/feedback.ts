@@ -55,12 +55,12 @@ export function startProxy(target: URL, onSend: () => void): Promise<Server> {
 	return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
-/** The difit that comes with this package, run with the Node that runs Pi, or else a difit on PATH. */
+/** The difit that comes with this package, run with Node from PATH, or else a difit on PATH. */
 function difitCommand(): [string, string[]] {
 	try {
 		const manifest = createRequire(import.meta.url).resolve("difit/package.json");
 		const bin = JSON.parse(readFileSync(manifest, "utf8")).bin;
-		return [process.execPath, [join(dirname(manifest), typeof bin === "string" ? bin : bin.difit)]];
+		return ["node", [join(dirname(manifest), typeof bin === "string" ? bin : bin.difit)]];
 	} catch {
 		return ["difit", []];
 	}
@@ -106,7 +106,7 @@ export default function (pi: ExtensionAPI) {
 			const base = args.trim() || (await defaultBase(ctx.cwd));
 			// --keep-alive so reloading or closing the tab doesn't end the review, --clean so earlier comments the browser saved aren't sent again
 			// --no-open because the browser should open the address with the button, not difit's own
-			const difitArgs = [".", ...(base ? [base, "--merge-base"] : []), "--include-untracked", "--keep-alive", "--clean", "--no-open"];
+			const difitArgs = ["--include-untracked", "--keep-alive", "--clean", "--no-open", ...(base ? ["--merge-base"] : []), ".", ...(base ? [base] : [])];
 			// difit marks new files with git add --intent-to-add to show them; this undoes that afterwards
 			const untracked = (await git(ctx.cwd, "ls-files", "--others", "--exclude-standard")).split("\n").filter(Boolean);
 			let output = "";
