@@ -66,7 +66,28 @@ function difitCommand(): [string, string[]] {
 	}
 }
 
-/** The comments block difit prints when it stops, between two rules after the "Comments from review session" heading. */
+async function openBrowser(pi: ExtensionAPI, page: string): Promise<void> {
+	const isWsl = Boolean(process.env.WSL_INTEROP || process.env.WSL_DISTRO_NAME);
+	const openers: Array<[string, string[]]> =
+		process.platform === "darwin"
+			? [["open", [page]]]
+			: process.platform === "win32"
+				? [["cmd.exe", ["/c", "start", "", page]]]
+				: isWsl
+					? [["wslview", [page]], ["cmd.exe", ["/c", "start", "", page]], ["xdg-open", [page]]]
+					: [["xdg-open", [page]]];
+
+	for (const [command, args] of openers) {
+		try {
+			const result = await pi.exec(command, args);
+			if (result.code === 0) return;
+		} catch {
+			// Try the next platform opener.
+		}
+	}
+}
+
+/** The comments block difit prints when it stops, between two rules after the "Comments from review session:" heading. */
 function reviewComments(output: string): string {
 	const start = output.indexOf("Comments from review session:");
 	if (start === -1) return "";
@@ -153,7 +174,7 @@ export default function (pi: ExtensionAPI) {
 						const address = server.address();
 						const page = `http://127.0.0.1:${typeof address === "object" && address ? address.port : ""}`;
 						// Opening the browser can fail, for example in a sandbox; the address is shown either way
-						void pi.exec(process.platform === "darwin" ? "open" : "xdg-open", [page]).catch(() => {});
+						void openBrowser(pi, page);
 						ctx.ui.setWidget("feedback", (_tui, theme) => ({
 							invalidate() {},
 							render: () => [theme.fg("dim", ` ◆ Reviewing in the browser at ${page}; press Send to Pi there or run /feedback again`)],
